@@ -2,6 +2,8 @@ package br.dev.ledgerx.ledger;
 
 import java.sql.SQLException;
 import org.springframework.dao.DataAccessException;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -10,6 +12,11 @@ import org.springframework.web.ErrorResponse;
 @RestControllerAdvice
 class Errors {
     record Problem(String code) {}
+
+    @ExceptionHandler({TypeMismatchException.class, HttpMessageNotReadableException.class})
+    ResponseEntity<Problem> invalid() {
+        return error(400,"INVALID");
+    }
 
     @ExceptionHandler(Ledger.MissingAccount.class)
     ResponseEntity<Problem> missing() {

@@ -146,7 +146,7 @@ O teste HTTP confere login, CSRF, tentativas de acesso entre perfis e estorno. O
 A partir da raiz, com o build em `web/dist` e Chrome instalado, execute os comandos abaixo. O adaptador de navegador é exclusivo de teste e não faz autenticação real. A conexão única do PGlite não comprova concorrência.
 
 ```powershell
-npm install --prefix scripts --no-save --package-lock=false @electric-sql/pglite@0.5.8 playwright-core@1.66.1
+npm install --prefix scripts --no-save --package-lock=false "@electric-sql/pglite@0.5.8" "playwright-core@1.66.1"
 node scripts/ledger-smoke.mjs
 node scripts/browser-smoke.cjs
 ```

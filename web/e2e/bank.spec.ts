@@ -14,6 +14,7 @@ test('sessão, isolamento, resposta perdida, extrato e estorno administrativo', 
   expect((await request.post('/api/login')).status()).toBe(403)
   await login('ana')
   expect((await request.get('/api/accounts/2001/statement')).status()).toBe(404)
+  expect((await request.get('/api/accounts/1001/statement?before=abc')).status()).toBe(400)
   const accounts = async () => BigInt((await (await request.get('/api/accounts')).json())[0].balance)
   const before = await accounts()
   const csrf = (await (await request.get('/api/session')).json()).csrf
