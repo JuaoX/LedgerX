@@ -1,0 +1,24 @@
+{
+  "name": "ledgerx",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm exec --yes --package=typescript@7.1.2 -- tsc --noEmit && vite build",
+    "dev": "vite",
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/space-grotesk": "6.0.2",
+    "lucide-react": "1.97.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@playwright/test": "1.66.1",
+    "vite": "8.4.6"
+  },
+  "packageManager": "pnpm@12.31.0"
+}
