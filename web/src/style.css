@@ -96,21 +96,34 @@ header {
   margin-right: auto;
   flex: none;
 }
+.logo::before,
 .logo img,
 .logo:after {
   position: absolute;
-  width: 117%;
+  width: 111%;
   height: auto;
   aspect-ratio: 3;
-  left: -8%;
+  left: -6%;
   top: 50%;
   transform: translateY(-50%);
 }
-.logo:after {
+.logo::before,
+.logo::after {
   content: '';
   background: url(/ledgerx.png) center/contain no-repeat;
+}
+/* A separação acompanha a largura da marca, inclusive no celular. */
+.logo::before {
+  left: -8.75%;
+  clip-path: inset(0 73% 0 0);
+}
+.logo img {
+  clip-path: inset(0 0 0 27%);
+}
+.logo::after {
   filter: brightness(0);
-  clip-path: inset(0 23% 0 26%);
+  /* O braço do r avança sobre a diagonal inferior do X. */
+  clip-path: polygon(27% 0, 76% 0, 76% 38%, 79% 38%, 79% 50%, 77% 58%, 77% 100%, 27% 100%);
 }
 nav {
   gap: clamp(24px, 3.4vw, 54px);
