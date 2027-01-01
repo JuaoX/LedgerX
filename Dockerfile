@@ -14,7 +14,7 @@ WORKDIR /build
 COPY backend/pom.xml ./
 COPY backend/src/main/ src/main/
 COPY --from=web /web/dist/ src/main/resources/static/
-RUN mvn -B -ntp -DskipTests package
+RUN mvn -B -ntp package
 
 FROM eclipse-temurin:25-jre-noble
 WORKDIR /opt/ledgerx

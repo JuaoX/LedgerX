@@ -125,7 +125,7 @@ class BankTest {
                 int index = i;
                 futures.add(pool.submit(() -> {
                     ready.countDown();
-                    start.await(30,TimeUnit.SECONDS);
+                    assertTrue(start.await(30,TimeUnit.SECONDS), "Largada não autorizada a tempo");
                     return work.apply(index);
                 }));
             }
@@ -142,12 +142,17 @@ class BankTest {
     void concurrentTransfers() throws Exception {
         long initial = count("select count(*) from movement");
         var balances = ledger.accounts("ana");
+        var counterparty = ledger.accounts("leo");
+        long started = System.nanoTime();
         var ids = race(1000, i -> i%2==0
                 ? ledger.send("ana",UUID.randomUUID(),1001,2001,3).id()
                 : ledger.send("leo",UUID.randomUUID(),2001,1001,3).id());
         assertEquals(1000,new HashSet<>(ids).size());
         assertEquals(initial+1000,count("select count(*) from movement"));
         assertEquals(balances,ledger.accounts("ana"));
+        assertEquals(counterparty,ledger.accounts("leo"));
+        System.out.printf("1000 transferências confirmadas e saldos verificados em %d ms%n",
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
         reconciled();
         drained();
     }

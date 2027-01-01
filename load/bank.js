@@ -1,8 +1,11 @@
 import http from 'k6/http'
 import { check, fail } from 'k6'
 
-const base = 'http://app:8080/api'
-const password = open('/run/ledger/demo.ana').trim()
+const base = __ENV.LEDGER_URL || 'http://app:8080/api'
+if (!/^http:\/\/(app:8080|127\.0\.0\.1:\d{1,5}|localhost:\d{1,5})\/api$/.test(base)) {
+  throw new Error('A carga deve apontar para o LedgerX local.')
+}
+const password = __ENV.DEMO_ANA || open('/run/ledger/demo.ana').trim()
 export const options = {
   scenarios: {
     transfers: { executor: 'per-vu-iterations', vus: 10, iterations: 100, maxDuration: '3m' },
