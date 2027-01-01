@@ -180,6 +180,8 @@ try {
     }
     if ($pending -ne '0') { throw "Eventos pendentes: $pending" }
     Write-Stage 'PASS 1000 movimentos, saldos preservados, livro conciliado, zero eventos pendentes'
+    Write-Stage 'START observabilidade'
+    & "$root\scripts\observe.ps1" | ForEach-Object { Write-Stage $_ }
     Write-Stage 'PASS LedgerX'
 } catch {
     Write-Stage "FAIL $($_.Exception.Message)"

@@ -94,6 +94,8 @@ Erros da API trazem `code`. Exemplos incluem `INSUFFICIENT`, `KEY_CONFLICT` e `R
 | Jaeger | [Traces](http://localhost:16686) · serviço ledgerx, amostragem de 10% |
 | PostgreSQL e Kafka | Apenas rede do Compose |
 
+Com o Compose ativo e sem transferências em andamento, rode `./scripts/observe.ps1` no PowerShell. O script verifica o documento OpenAPI, confirma que o Prometheus enxerga a aplicação e a outbox vazia e consulta o painel `ledgerx` e as duas fontes de dados do Grafana. Por fim, ele envia uma requisição de sessão com `traceparent` e procura o mesmo identificador no Jaeger. A verificação não altera os saldos.
+
 Para exercitar o modo degradado, pare o Kafka, transfira pelo painel e consulte as pendências. Após iniciar o broker, repita a consulta até a fila esvaziar.
 
 ```powershell
@@ -117,7 +119,7 @@ Com Docker Desktop ativo, JDK 25, Node 26, pnpm, Chrome e k6 disponíveis, execu
 .\scripts\verify.ps1
 ```
 
-O script usa Maven no PATH ou baixa a distribuição portátil com verificação SHA-512 em `.tools`. Compila os fontes, sobe o Compose, roda Maven verify, recusa relatórios antigos ou testes ignorados, testa a API no Chrome e interrompe o Kafka do LedgerX para verificar a recuperação de um evento. Por fim, roda o k6 instalado no host e compara os saldos, o livro e as entregas. O script para na primeira falha e registra as etapas em `results/verify-<data-hora>`. Não compartilhe a pasta inteira de logs sem revisar o conteúdo.
+O script usa Maven no PATH ou baixa a distribuição portátil com verificação SHA-512 em `.tools`. Compila os fontes, sobe o Compose, roda Maven verify, recusa relatórios antigos ou testes ignorados, testa a API no Chrome e interrompe o Kafka do LedgerX para verificar a recuperação de um evento. Depois roda o k6 instalado no host, compara os saldos, o livro e as entregas e chama `scripts/observe.ps1`. O script para na primeira falha e registra as etapas em `results/verify-<data-hora>`. Não compartilhe a pasta inteira de logs sem revisar o conteúdo.
 
 Use uma instância de demonstração sem outros clientes transferindo durante o teste. A queda de Kafka e a carga usam as contas 1001 e 1002. Os testes integrados criam lançamentos reais no livro fictício e deixam os serviços ativos. Verifique o espaço disponível no disco virtual do Docker e no disco do Windows antes de começar.
 
@@ -169,7 +171,7 @@ Com os serviços ativos, rode `./scripts/load.ps1` no Windows. O script grava a 
 
 Os limites configurados são 1.000 iterações, todos os checks bem-sucedidos, nenhuma falha HTTP e p95 de transferência abaixo de 1 s.
 
-O [workflow](.github/workflows/verify.yml) executa Maven, Compose, Playwright e k6 e guarda os resultados da máquina do runner. Não faz deploy.
+O [workflow](.github/workflows/verify.yml) executa Maven, Compose, Playwright, k6 e as verificações de observabilidade. Ele guarda os resultados da máquina do runner e não faz deploy.
 
 ## Resultados medidos
 
@@ -195,6 +197,19 @@ Na prova de concorrência, 1.000 tarefas virtuais aguardaram a mesma largada e d
 - **Carga HTTP local** · k6 2.4.0, dez usuários virtuais, cem transferências de um centavo por usuário, alternando a direção. A carga durou 6,395 s e registrou 156,38 iterações/s. Houve 1.030 verificações bem-sucedidas em 1.030 requisições, incluindo sessões e logins, com zero falhas HTTP. As transferências tiveram mediana de 25,71 ms, média de 58,98 ms, **p95 de 193,93 ms** e máximo de 548,80 ms. Todos os limites passaram. O banco registrou exatamente 1.000 novos movimentos, saldos preservados, quatro consultas de conciliação vazias e zero eventos pendentes.
 
 Os arquivos de [máquina](docs/medicoes/2027-01-01/machine.json) e [resumo k6](docs/medicoes/2027-01-01/k6.json) documentam uma execução curta na mesma máquina do servidor. Os números dependem desse ambiente. A carga HTTP e a prova de concorrência Java são experimentos separados.
+
+### Observabilidade em 01/01/2027
+
+A verificação das 11h29 cobria os fluxos bancários e não detectou o encerramento do Grafana. O contêiner original saiu com código 139 e o kernel do WSL registrou o sinal 11. A causa exata não foi isolada. Com a [imagem oficial Ubuntu da mesma versão](https://grafana.com/grafana/download/13.4.1?edition=oss&platform=docker) e os arquivos de provisionamento montados individualmente, o teste separado das 16h12 (UTC−3) passou.
+
+| Verificação | Resultado |
+|---|---|
+| OpenAPI | A aplicação serviu o documento 3.2.1 do LedgerX |
+| Prometheus | Alvo `ledgerx` ativo e zero eventos pendentes |
+| Grafana | Banco interno saudável. A API autenticada retornou o painel `ledgerx` com seis gráficos e as fontes Prometheus e Jaeger |
+| Jaeger | A consulta pelo identificador da requisição a `/api/session` encontrou o serviço `ledgerx` |
+
+As medições das 11h29 e das 16h12 vêm de execuções locais separadas. Para repetir as duas etapas em sequência, use `./scripts/verify.ps1`. O roteiro Windows e o workflow agora incluem a checagem de observabilidade após a carga.
 
 ### Verificações preliminares sem servidor Java
 

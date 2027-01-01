@@ -68,7 +68,7 @@ services:
     ports:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
   grafana:
-    image: grafana/grafana:13.4.1
+    image: grafana/grafana:13.4.1-ubuntu
     depends_on:
       init: {condition: service_completed_successfully}
     environment:
@@ -76,7 +76,8 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
     volumes:
       - grafana_keys:/run/keys:ro
-      - ./infra/grafana:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards/provider.yml:/etc/grafana/provisioning/dashboards/ledgerx.yml:ro
+      - ./infra/grafana/datasources/source.yml:/etc/grafana/provisioning/datasources/ledgerx.yml:ro
       - ./infra/ledgerx.json:/dashboards/ledgerx.json:ro
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"

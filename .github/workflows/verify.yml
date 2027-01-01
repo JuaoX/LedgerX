@@ -39,6 +39,9 @@ jobs:
           { date -u; uname -srmo; lscpu; free -h; docker info --format '{{.ServerVersion}} {{.NCPU}} {{.MemTotal}}'; } > results/machine.txt
           docker compose run --rm --no-deps -T k6 > results/k6.json
           node -e "JSON.parse(require('fs').readFileSync('results/k6.json','utf8'))"
+      - name: Conferir OpenAPI, Prometheus, Grafana e Jaeger
+        shell: pwsh
+        run: ./scripts/observe.ps1
       - uses: actions/upload-artifact@v7
         if: always()
         with:
