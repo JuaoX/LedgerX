@@ -10,6 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -27,6 +30,7 @@ import static org.awaitility.Awaitility.await;
 class BankTest {
     static final PostgreSQLContainer db = new PostgreSQLContainer("postgres:19.0");
     static final KafkaContainer broker = new KafkaContainer("apache/kafka:4.4.0");
+    static final String anaPassword = UUID.randomUUID().toString();
     static final String topic = "ledger.movements.v1";
 
     @DynamicPropertySource
@@ -37,10 +41,12 @@ class BankTest {
         properties.add("spring.datasource.username",db::getUsername);
         properties.add("spring.datasource.password",db::getPassword);
         properties.add("spring.kafka.bootstrap-servers",broker::getBootstrapServers);
-        for (var login : List.of("ana","leo","admin"))
+        properties.add("demo.ana", () -> anaPassword);
+        for (var login : List.of("leo","admin"))
             properties.add("demo." + login, () -> UUID.randomUUID().toString());
     }
 
+    @Autowired AuthenticationConfiguration authentication;
     @Autowired Ledger ledger;
     @Autowired JdbcClient sql;
     @Autowired KafkaTemplate<String,String> kafka;
@@ -68,6 +74,18 @@ class BankTest {
             assertEquals(0,count("select count(*) from outbox where published_at is null"));
             assertEquals(0,count("select count(*) from outbox o left join inbox i using(event_id) where i.event_id is null"));
         });
+    }
+
+    @Test @Order(0)
+    void credentials() throws Exception {
+        var manager = authentication.getAuthenticationManager();
+        var valid = UsernamePasswordAuthenticationToken.unauthenticated("ana",anaPassword);
+        var user = manager.authenticate(valid);
+        assertTrue(user.isAuthenticated());
+        assertEquals("ana",user.getName());
+        assertTrue(user.getAuthorities().stream().noneMatch(a -> a.getAuthority().equals("ROLE_ADMIN")));
+        var wrong = UsernamePasswordAuthenticationToken.unauthenticated("ana",UUID.randomUUID().toString());
+        assertThrows(AuthenticationException.class,() -> manager.authenticate(wrong));
     }
 
     @Test @Order(1)

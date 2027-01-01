@@ -10,6 +10,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -17,9 +18,13 @@ import org.springframework.security.web.csrf.CsrfFilter;
 @Configuration
 class Security {
     @Bean
-    UserDetailsService users(@Value("${demo.ana}") String ana, @Value("${demo.leo}") String leo,
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    UserDetailsService users(PasswordEncoder encoder, @Value("${demo.ana}") String ana, @Value("${demo.leo}") String leo,
                              @Value("${demo.admin}") String admin) {
-        var encoder = new BCryptPasswordEncoder();
         if (List.of(ana,leo,admin).stream().anyMatch(p -> p.length()<12 || p.length()>72))
             throw new IllegalStateException("Credenciais de demonstração inválidas");
         return new InMemoryUserDetailsManager(
