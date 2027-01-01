@@ -98,6 +98,13 @@ function Test-BrokerRestart {
 try {
     Write-Stage "Resultados em $run"
     Invoke-Checked 'compose-config' 'docker' @('compose','--profile','load','config','--quiet')
+    $systemDisk = [IO.DriveInfo]::new($env:SystemDrive)
+    $free = $systemDisk.AvailableFreeSpace
+    Write-Stage "Disco do Windows $($systemDisk.Name) com $free bytes livres"
+    if ($free -eq 0) { throw 'Disco do Windows cheio. Interrompido antes de baixar imagens.' }
+    if ($free -lt 8GB) {
+        Write-Warning 'Pouco espaco no disco do Windows. Confira o local do disco virtual do Docker Desktop.'
+    }
     $maven = Get-MavenPath
     $flags = @('-B','-ntp','-f','backend/pom.xml',"-Dmaven.repo.local=$root\.tools\m2",'-DfailIfNoTests=true','-DskipTests=false','-Dmaven.test.skip=false')
     Invoke-Checked 'compile' $maven ($flags + @('test-compile'))
@@ -105,16 +112,21 @@ try {
     Invoke-Checked 'compose-up' 'docker' @('compose','up','--build','-d')
     $startTests = [DateTime]::UtcNow
     Invoke-Checked 'junit' $maven ($flags + @('verify'))
-    $report = 'backend\target\surefire-reports\TEST-br.dev.ledgerx.BankTest.xml'
-    if ((Get-Item $report).LastWriteTimeUtc -lt $startTests) { throw 'Relatorio JUnit antigo' }
-    [xml]$suite = Get-Content $report -Raw -Encoding UTF8
-    $required = @('credentials','brokerOutageAndPoisonMessage','concurrentTransfers','retryAndCompensation','competingWithdrawals')
-    foreach ($test in $suite.testsuite.testcase) {
-        Write-Stage "JUnit $($test.name) $($test.time)s"
+    $expected = @{
+        'BankTest' = @('credentials','brokerOutageAndPoisonMessage','concurrentTransfers','retryAndCompensation','competingWithdrawals')
+        'access.AccessTest' = @('loginCsrfScopeAndLogout')
     }
-    if ($suite.testsuite.skipped -ne '0' -or $suite.testsuite.errors -ne '0' -or $suite.testsuite.failures -ne '0') { throw 'JUnit incompleto' }
-    foreach ($name in $required) {
-        if ($suite.testsuite.testcase.name -notcontains $name) { throw "Teste ausente: $name" }
+    foreach ($class in $expected.Keys) {
+        $report = "backend\target\surefire-reports\TEST-br.dev.ledgerx.$class.xml"
+        if ((Get-Item $report).LastWriteTimeUtc -lt $startTests) { throw "Relatorio antigo: $class" }
+        [xml]$suite = Get-Content $report -Raw -Encoding UTF8
+        if ($suite.testsuite.skipped -ne '0' -or $suite.testsuite.errors -ne '0' -or $suite.testsuite.failures -ne '0') { throw "JUnit incompleto: $class" }
+        foreach ($name in $expected[$class]) {
+            if ($suite.testsuite.testcase.name -notcontains $name) { throw "Teste ausente: $name" }
+        }
+        foreach ($test in $suite.testsuite.testcase) {
+            Write-Stage "JUnit $($test.name) $($test.time)s"
+        }
     }
     $published = docker compose port app 8080
     if ($LASTEXITCODE -or $published -notmatch '^127\.0\.0\.1:\d+$') { throw 'Porta local da API indisponivel' }

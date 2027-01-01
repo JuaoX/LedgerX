@@ -4,7 +4,7 @@ Mini banco de demonstração em reais fictícios. O problema central é manter o
 
 A unidade de escrita é uma transferência. Um débito de 2.500 centavos exige um crédito de 2.500 centavos na outra conta. Os dois lançamentos, a atualização dos saldos e o registro do evento têm o mesmo commit. Um estorno acrescenta o par inverso e preserva o histórico.
 
-**Estado da verificação em 01/01/2027** · Migrações executadas em PostgreSQL embarcado e painel exercitado no Chrome com adaptador local. A compilação Java, o Compose, o teste concorrente com PostgreSQL nativo, o Kafka e o k6 ainda precisam de uma execução integrada. Consulte [resultados](#resultados-medidos).
+**Estado da verificação em 01/01/2027** · Java e testes compilados com JDK 25. O teste de acesso com Spring Security passou via MockMvc. O Compose validou a configuração, mas a extração de uma imagem falhou com o disco do Windows cheio. A verificação integrada continua pendente. Consulte [resultados](#resultados-medidos).
 
 ![Abertura do LedgerX com carteira dourada](docs/screens/inicio.png)
 
@@ -109,6 +109,18 @@ A reconciliação financeira deve produzir quatro resultados vazios. A auditoria
 
 ## Testes
 
+### Verificação completa no Windows
+
+Com Docker Desktop ativo, JDK 25, Node 26, pnpm, Chrome e k6 disponíveis, execute na raiz do projeto em PowerShell.
+
+```powershell
+.\scripts\verify.ps1
+```
+
+O script usa Maven no PATH ou baixa a distribuição portátil com verificação SHA-512 em `.tools`. Compila os fontes, sobe o Compose, roda Maven verify, recusa relatórios antigos ou testes ignorados, testa a API no Chrome e interrompe o Kafka do LedgerX para verificar a recuperação de um evento. Por fim, roda o k6 instalado no host e compara os saldos, o livro e as entregas. O script para na primeira falha e registra as etapas em `results/verify-<data-hora>`. Não compartilhe a pasta inteira de logs sem revisar o conteúdo.
+
+Use uma instância de demonstração sem outros clientes transferindo durante o teste. A queda de Kafka e a carga usam as contas 1001 e 1002. Os testes integrados criam lançamentos reais no livro fictício e deixam os serviços ativos. Verifique o espaço disponível no disco virtual do Docker e no disco do Windows antes de começar.
+
 ### Integração com JUnit e Testcontainers
 
 Com JDK 25, Maven e Docker disponíveis, rode `mvn -B -f backend/pom.xml verify`. O teste usa bancos descartáveis, sem tocar nos dados do Compose.
@@ -173,7 +185,18 @@ Execução local em 01/01/2027, Windows build 26300, PowerShell 7.6.9, Ryzen 5 5
 | Chrome com adaptador SQL | Perda simulada de resposta, repetição com a mesma chave e compensação. R$ 4.250,00 → R$ 4.225,00 → R$ 4.250,00. Sem largura excedente nas telas testadas de 320 a 1.440 px |
 | Configuração | XML do Maven, sintaxe dos YAMLs, referências internas do OpenAPI e leitura do painel Grafana conferidos |
 
-**Pendente de execução** · JDK, Maven, Docker, WSL e k6 não estavam disponíveis. A instalação pelo Windows e o acesso externo do terminal falharam. O build configurado com TypeScript 7.1.2, o Spring, PostgreSQL 19 nativo, a concorrência, a queda real do Kafka, a coleta de métricas, o teste HTTP e a carga exigem verificação em ambiente equipado. A CI foi escrita e não foi acionada.
+### Segunda verificação local
+
+| Verificação | Resultado observado em 01/01/2027 |
+|---|---|
+| Maven 3.10.3 e Temurin 25.0.5.1 | `test-compile` passou para a aplicação e as duas classes de teste |
+| AccessTest.loginCsrfScopeAndLogout | Método executado diretamente na JVM com Spring Security e MockMvc. Acesso anônimo negado, CSRF, credenciais válidas e inválidas, perfil sem privilégio de estorno e logout passaram |
+| Compose 5.8.1 e Docker Engine 29.10.2 | Configuração válida. O host conectou ao daemon. A extração de uma imagem falhou com erro de E/S e zero bytes livres no disco C: |
+| Playwright contra a API | Conexão recusada antes do login porque o serviço não estava disponível |
+| PGlite e Node | 1.000 operações sequenciais em 687 ms na nova rodada. As 100 repetições, o estorno, o rollback e os dois testes de conversão passaram |
+| k6 2.4.0 | `k6 inspect` confirmou o cenário e os limites. Sem resultado de vazão, latência ou erros de carga |
+
+**Pendente de execução** · Maven verify com Testcontainers, PostgreSQL 19 nativo, 1.000 transferências concorrentes, 100 repetições concorrentes, pausa e desligamento do broker, Playwright integrado, coleta de métricas, build do contêiner e carga. A CI não foi acionada.
 
 ## Versões e referências
 
