@@ -1,0 +1,12 @@
+**
+!web/
+!web/package.json
+!web/pnpm-lock.yaml
+!web/index.html
+!web/tsconfig.json
+!web/public/**
+!web/src/**
+!web/tests/**
+!backend/
+!backend/pom.xml
+!backend/src/main/**

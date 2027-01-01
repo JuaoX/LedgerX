@@ -1,0 +1,99 @@
+name: ledgerx
+services:
+  init:
+    image: alpine:3
+    command: ["sh", "/init.sh"]
+    volumes:
+      - ./infra/secrets.sh:/init.sh:ro
+      - db_keys:/db
+      - demo_keys:/demo
+      - grafana_keys:/grafana
+  db:
+    image: postgres:19.0
+    depends_on:
+      init: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: ledger_owner
+      POSTGRES_PASSWORD_FILE: /run/db/spring.flyway.password
+    volumes:
+      - data:/var/lib/postgresql
+      - db_keys:/run/db:ro
+      - ./infra/database.sh:/docker-entrypoint-initdb.d/10-role.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ledger_owner", "-d", "ledger"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  kafka:
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes:
+      - events:/var/lib/kafka/data
+  app:
+    build: .
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      SPRING_FLYWAY_USER: ledger_owner
+      SPRING_FLYWAY_URL: jdbc:postgresql://db:5432/ledger
+      SPRING_CONFIG_IMPORT: configtree:/run/ledger/,configtree:/run/db/
+    volumes:
+      - demo_keys:/run/ledger:ro
+      - db_keys:/run/db:ro
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+  otel:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+  grafana:
+    image: grafana/grafana:13.4.1
+    depends_on:
+      init: {condition: service_completed_successfully}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/keys/password
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana_keys:/run/keys:ro
+      - ./infra/grafana:/etc/grafana/provisioning:ro
+      - ./infra/ledgerx.json:/dashboards/ledgerx.json:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["load"]
+    environment:
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - demo_keys:/run/ledger:ro
+      - ./load:/load:ro
+    command: ["run", "--quiet", "/load/bank.js"]
+volumes:
+  db_keys:
+  demo_keys:
+  grafana_keys:
+  data:
+  events:
+

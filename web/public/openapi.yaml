@@ -1,0 +1,161 @@
+openapi: 3.2.1
+info:
+  title: LedgerX
+  version: 1.0.0
+  description: Banco fictício. Preserve o cookie e renove o CSRF em GET /session após entrar.
+servers:
+  - url: /api
+security:
+  - cookie: []
+paths:
+  /session:
+    get:
+      security: []
+      summary: Obter perfil e token CSRF da sessão atual
+      responses:
+        '200':
+          description: Login nulo antes de autenticar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [login, admin, csrf]
+                properties:
+                  login: {type: [string, 'null']}
+                  admin: {type: boolean}
+                  csrf: {type: string}
+  /login:
+    post:
+      security: []
+      summary: Entrar com um perfil de demonstração
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string, enum: [ana, leo, admin]}
+                password: {type: string, format: password}
+      responses:
+        '204': {description: Sessão iniciada}
+        default: {$ref: '#/components/responses/Error'}
+  /logout:
+    post:
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      summary: Encerrar sessão
+      responses:
+        '204': {description: Sessão encerrada}
+        default: {$ref: '#/components/responses/Error'}
+  /accounts:
+    get:
+      summary: Listar somente as contas do perfil autenticado
+      responses:
+        '200':
+          description: Saldos em centavos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [number, label, balance]
+                  properties:
+                    number: {type: integer}
+                    label: {type: string}
+                    balance: {type: integer, format: int64}
+        default: {$ref: '#/components/responses/Error'}
+  /accounts/{number}/statement:
+    get:
+      summary: Extrato por cursor exclusivo em ordem decrescente
+      parameters:
+        - {in: path, name: number, required: true, schema: {type: integer, minimum: 1, maximum: 9999}}
+        - {in: query, name: before, schema: {type: integer, minimum: 1, format: int64}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 50, default: 8}}
+      responses:
+        '200':
+          description: Use next como before. Nulo indica fim.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next: {type: [integer, 'null'], format: int64}
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sequence: {type: integer, format: int64}
+                        id: {type: string, format: uuid}
+                        date: {type: string, format: date-time}
+                        delta: {type: integer, format: int64}
+                        counterparty: {type: integer}
+                        original: {type: [string, 'null'], format: uuid}
+                        reversed: {type: boolean}
+        default: {$ref: '#/components/responses/Error'}
+  /transfers:
+    post:
+      summary: Transferir entre contas distintas
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to, cents]
+              properties:
+                from: {type: string, pattern: '^[1-9][0-9]{0,3}$'}
+                to: {type: string, pattern: '^[1-9][0-9]{0,3}$'}
+                cents: {type: string, pattern: '^([1-9][0-9]{0,7}|100000000)$'}
+            example: {from: '1001', to: '2001', cents: '2500'}
+      responses:
+        '200': {$ref: '#/components/responses/Receipt'}
+        default: {$ref: '#/components/responses/Error'}
+  /transfers/{id}/reversal:
+    post:
+      summary: Compensar uma transferência integralmente como administrador
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Key'
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {$ref: '#/components/responses/Receipt'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    cookie: {type: apiKey, in: cookie, name: JSESSIONID}
+  parameters:
+    Csrf: {in: header, name: X-CSRF-TOKEN, required: true, schema: {type: string}}
+    Key:
+      in: header
+      name: Idempotency-Key
+      description: UUID global único por intenção. Reutilize apenas ao repetir o mesmo pedido.
+      required: true
+      schema: {type: string, format: uuid}
+  responses:
+    Receipt:
+      description: Identificador da operação confirmada ou repetida
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id: {type: string, format: uuid}
+    Error:
+      description: 400 inválido, 401 sessão, 403 acesso ou CSRF, 404 indisponível ao perfil, 409 conflito ou saldo, 413 tamanho, 429 limite, 5xx falha interna
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code]
+            properties:
+              code: {type: string}
