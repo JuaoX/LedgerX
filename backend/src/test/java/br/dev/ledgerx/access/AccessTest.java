@@ -6,7 +6,7 @@ import br.dev.ledgerx.ledger.Ledger;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AccessTest {
-    @Configuration
+    // Este contexto isolado não deve substituir o Ledger real no BankTest.
+    @TestConfiguration
     @EnableWebMvc
     @EnableWebSecurity
     @Import({Security.class, BankApi.class})
