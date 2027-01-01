@@ -3,7 +3,10 @@ WORKDIR /web
 RUN npm install --global pnpm@12.31.0
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY web/ ./
+COPY web/index.html web/tsconfig.json ./
+COPY web/src/ src/
+COPY web/tests/ tests/
+COPY web/public/ public/
 RUN pnpm run test && pnpm run build
 
 FROM maven:3.10.3-eclipse-temurin-25-noble AS java

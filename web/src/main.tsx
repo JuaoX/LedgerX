@@ -13,6 +13,13 @@ function App() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
+  const expired = useRef(false)
+  useEffect(() => {
+    if (!session && expired.current) {
+      expired.current = false
+      dialog.current?.showModal()
+    }
+  }, [session])
   function open(login: string) {
     setProfile(login)
     setError('')
@@ -22,8 +29,9 @@ function App() {
     let live = true
     const expire = () => {
       live = false
+      expired.current = true
       setSession(null)
-      open('ana')
+      setProfile('ana')
       setError('Sua sessão expirou. Entre novamente.')
     }
     window.addEventListener('expired', expire)

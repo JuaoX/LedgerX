@@ -10,3 +10,6 @@
 !backend/
 !backend/pom.xml
 !backend/src/main/**
+web/node_modules/
+web/dist/
+backend/target/
