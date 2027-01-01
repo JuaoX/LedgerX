@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Undo2,
 } from 'lucide-react'
-import { api, ApiError, type Account, type Page, type Session } from './api'
+import { api, ApiError, isDemo, type Account, type Page, type Session } from './api'
 import { Logo } from './Art'
 import { cents, money } from './money'
 
@@ -28,9 +28,10 @@ function Operations({
   account: Account
   refresh: () => void
 }) {
+  const pending = isDemo ? null : sessionStorage
   const storage = 'pending-' + session.login
   const [op, setOp] = useState<Operation | null>(() =>
-    JSON.parse(sessionStorage.getItem(storage) ?? 'null'),
+    JSON.parse(pending?.getItem(storage) ?? 'null'),
   )
   const [undo, setUndo] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -45,7 +46,7 @@ function Operations({
     setBusy(true)
     setError('')
     try {
-      sessionStorage.setItem(storage, JSON.stringify(op))
+      pending?.setItem(storage, JSON.stringify(op))
       const response =
         'reversal' in op
           ? await api<{ id: string }>(
@@ -61,7 +62,7 @@ function Operations({
               op.key,
             )
       setReceipt(response.id)
-      sessionStorage.removeItem(storage)
+      pending?.removeItem(storage)
       setOp(null)
       setRetry(false)
       setTo('')
@@ -76,7 +77,7 @@ function Operations({
         e.status === 401 ||
         e.status === 403
       if (!uncertain) {
-        sessionStorage.removeItem(storage)
+        pending?.removeItem(storage)
         setOp(null)
       }
       setRetry(uncertain)
@@ -251,7 +252,7 @@ export function Dashboard({ session, logout }: Props) {
     <>
       <header>
         <Logo />
-        <span className="demo">Demonstração</span>
+        {!isDemo && <span className="demo">Demonstração</span>}
         <button className="outline" onClick={() => logout().catch((e) => setError(e.message))}>
           Sair <LogOut size={18} />
         </button>

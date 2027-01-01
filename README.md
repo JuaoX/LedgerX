@@ -7,6 +7,14 @@ O que acontece se o banco concluir uma transferência e o navegador perder a res
 
 Este banco digital de demonstração usa dinheiro fictício. O projeto explora concorrência, partidas dobradas e entrega de eventos em um monólito modular.
 
+**[Experimentar o LedgerX no navegador ↗](https://juaox.github.io/LedgerX/)** · Sem instalação ou senha
+
+> **A demo no GitHub Pages não executa o backend Java nem o Kafka.** O painel React usa o PGlite para executar as mesmas regras SQL de transferência e estorno no navegador. A escolha de perfil simula o login. Cada aba tem seu próprio banco em memória.
+
+Entre como **Ana**, envie R$ 25,00 para **2001** e copie o código da transferência. Use **Sair** para entrar como **Léo** na mesma aba e conferir o crédito. Troque para **Administrador** e cole o código em **Estornar**. Recarregar a página ou confirmar **Reiniciar demo** restaura os saldos iniciais.
+
+Para avaliar Spring Security, transações concorrentes, entrega de eventos e recuperação do Kafka, [execute a versão completa com Docker Compose](#como-rodar) ou consulte os [testes de integração](https://github.com/JuaoX/LedgerX/actions/workflows/verify.yml). Veja [como a demo funciona e como reproduzi-la](docs/adr/005-demo.md).
+
 [Executar](#como-rodar) · [Arquitetura](#arquitetura) · [Resultados](#resultados-medidos) · [OpenAPI](web/public/openapi.yaml) · [Decisões técnicas](docs/adr)
 
 ![LedgerX no navegador](docs/screens/inicio.png)
@@ -59,6 +67,8 @@ O serviço init cria as senhas uma vez em volumes Docker e encerra. A conta téc
 As capturas são do build React no Chrome. Para o painel, um adaptador de teste serviu as respostas a partir do SQL executado no PGlite. O teste integrado usa o servidor Java real.
 
 ## Arquitetura
+
+O diagrama descreve a versão completa executada com Docker Compose. No GitHub Pages, o [adaptador local](web/pages/api.ts) substitui o cliente HTTP e acessa o PGlite diretamente.
 
 ```mermaid
 flowchart TD

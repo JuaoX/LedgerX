@@ -1,0 +1,61 @@
+name: Demo no GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'backend/src/main/resources/db/migration/**'
+      - '.github/workflows/pages.yml'
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'backend/src/main/resources/db/migration/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - name: Preparar painel e PGlite
+        run: |
+          npm install -g pnpm@12.31.0
+          pnpm install --frozen-lockfile
+          npm install --prefix pages --no-package-lock --ignore-scripts
+      - name: Compilar e testar o site estático
+        run: |
+          pnpm run build:pages
+          pnpm exec playwright install --with-deps chromium
+          pnpm run test:pages
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: web/dist-pages
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - name: Publicar somente a versão com PGlite
+        id: publication
+        uses: actions/deploy-pages@v5

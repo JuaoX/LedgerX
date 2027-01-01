@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "npm exec --yes --package=typescript@7.1.2 -- tsc --noEmit && vite build",
+    "build:pages": "npm exec --yes --package=typescript@7.1.2 -- tsc -p tsconfig.pages.json && vite build --config pages.config.mjs",
+    "test:pages": "node pages/smoke.mjs",
     "dev": "vite",
     "test": "node --test tests/*.test.mjs",
     "e2e": "playwright test"

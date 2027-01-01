@@ -1,7 +1,7 @@
 export function Logo() {
   return (
     <a className="logo" href="#inicio" aria-label="LedgerX, início">
-      <img src="/ledgerx.png" alt="LedgerX" />
+      <img src={import.meta.env.BASE_URL + 'ledgerx.png'} alt="LedgerX" />
     </a>
   )
 }

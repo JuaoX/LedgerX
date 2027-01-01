@@ -11,6 +11,7 @@ import {
   Workflow,
   Container,
 } from 'lucide-react'
+import { isDemo } from './api'
 import { Logo, Mini, Wallet } from './Art'
 
 const features = [
@@ -37,7 +38,18 @@ const questions = [
     'Não. Os perfis, as contas e todos os valores são fictícios. O LedgerX é um projeto de estudo sem conexão com bancos reais.',
   ],
 ]
-const tech = [
+if (isDemo) {
+  questions.unshift([
+    'O que roda nesta demonstração?',
+    'O React usa o PGlite para executar as regras SQL do LedgerX nesta aba. Os perfis simulam o acesso. A demonstração não executa o backend Java nem o Kafka. Para testar autenticação, concorrência e eventos, siga as instruções do Docker Compose no GitHub.',
+  ])
+}
+
+const tech = isDemo ? [
+  [Atom, 'React'],
+  [Database, 'PGlite'],
+  [Workflow, 'SQL'],
+] as const : [
   [Coffee, 'Java'],
   [Leaf, 'Spring'],
   [Database, 'PostgreSQL'],
@@ -170,10 +182,10 @@ export function Landing({ enter }: { enter: (login: string) => void }) {
         </section>
       </main>
       <footer>
-        <img src="/wordmark.png" alt="LedgerX" />
+        <img src={import.meta.env.BASE_URL + 'wordmark.png'} alt="LedgerX" />
         <span>Projeto de estudo · Dinheiro fictício</span>
-        <a href="/openapi.yaml">
-          OpenAPI <ArrowUpRight size={18} />
+        <a href={isDemo ? 'https://github.com/JuaoX/LedgerX' : import.meta.env.BASE_URL + 'openapi.yaml'}>
+          {isDemo ? 'Código no GitHub' : 'OpenAPI'} <ArrowUpRight size={18} />
         </a>
       </footer>
     </>

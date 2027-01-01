@@ -1,44 +1,6 @@
-export interface Session {
-  login: string | null
-  admin: boolean
-  csrf: string
-}
-export interface Account {
-  number: number
-  label: string
-  balance: string
-}
-export interface Entry {
-  sequence: number
-  id: string
-  date: string
-  delta: string
-  counterparty: number
-  original: string | null
-  reversed: boolean
-}
-export interface Page {
-  entries: Entry[]
-  next: number | null
-}
-const errors: Record<string, string> = {
-  INVALID: 'Confira os dados informados.',
-  KEY_CONFLICT: 'A chave já foi usada com outros dados.',
-  NOT_FOUND: 'Conta ou transferência não encontrada.',
-  REVERSED: 'Esta transferência já foi estornada.',
-  INSUFFICIENT: 'Saldo insuficiente na conta de débito.',
-  LIMIT: 'Muitas tentativas. Aguarde um minuto.',
-  SESSION: 'Sua sessão expirou. Entre novamente.',
-  CREDENTIALS: 'Perfil ou senha incorretos.',
-  FORBIDDEN: 'Acesso negado ou sessão expirada. Entre novamente.',
-}
-export class ApiError extends Error {
-  constructor(publicCode: string, httpStatus: number) {
-    super(errors[publicCode] ?? 'Sem confirmação do servidor. Tente novamente.')
-    this.status = httpStatus
-  }
-  readonly status: number
-}
+import { ApiError } from './contracts'
+export * from './contracts'
+export const isDemo = false
 
 export async function api<T>(path: string, csrf?: string, data?: object, key?: string): Promise<T> {
   const headers = new Headers()
