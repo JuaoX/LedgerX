@@ -52,7 +52,6 @@ services:
     environment:
       SPRING_FLYWAY_USER: ledger_owner
       SPRING_FLYWAY_URL: jdbc:postgresql://db:5432/ledger
-      SPRING_CONFIG_IMPORT: configtree:/run/ledger/,configtree:/run/db/
     volumes:
       - demo_keys:/run/ledger:ro
       - db_keys:/run/db:ro

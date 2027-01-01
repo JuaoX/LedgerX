@@ -15,14 +15,14 @@ public class Ledger {
         this.sql = sql;
     }
 
-    public record Account(int number, String label, long balance) {}
-    public record Entry(long sequence, UUID id, Instant date, long delta,
+    public record Account(int number, String label, String balance) {}
+    public record Entry(long sequence, UUID id, Instant date, String delta,
                         int counterparty, UUID original, boolean reversed) {}
     public record Page(List<Entry> entries, Long next) {}
     public record Receipt(UUID id) {}
 
     public List<Account> accounts(String login) {
-        return sql.sql("select number,label,balance from account where owner_login=? order by number")
+        return sql.sql("select number,label,balance::text as balance from account where owner_login=? order by number")
                 .param(login).query(Account.class).list();
     }
 
@@ -39,7 +39,7 @@ public class Ledger {
                 order by p.sequence desc limit ?
                 """).params(number,before,size+1)
                 .query((rs,n) -> new Entry(rs.getLong(1),rs.getObject(2,UUID.class),
-                        rs.getTimestamp(3).toInstant(),rs.getLong(4),rs.getInt(5),
+                        rs.getTimestamp(3).toInstant(),rs.getString(4),rs.getInt(5),
                         rs.getObject(6,UUID.class),rs.getBoolean(7))).list();
         return rows.size() <= size ? new Page(rows,null)
                 : new Page(rows.subList(0,size),rows.get(size-1).sequence());
