@@ -1,0 +1,20 @@
+name: Relatar um erro
+description: Descreva um comportamento reproduzível com contas fictícias.
+body:
+  - type: markdown
+    attributes:
+      value: Não envie credenciais, cookies, dados reais ou logs completos.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      description: Inclua a versão ou commit e as etapas em ordem.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Resultado esperado e resultado observado
+      description: Para operações monetárias, indique os saldos em centavos antes e depois.
+    validations:
+      required: true
