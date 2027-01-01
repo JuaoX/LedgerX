@@ -4,7 +4,7 @@ Mini banco de demonstração em reais fictícios. O problema central é manter o
 
 A unidade de escrita é uma transferência. Um débito de 2.500 centavos exige um crédito de 2.500 centavos na outra conta. Os dois lançamentos, a atualização dos saldos e o registro do evento têm o mesmo commit. Um estorno acrescenta o par inverso e preserva o histórico.
 
-**Estado da verificação em 01/01/2027** · Java e testes compilados com JDK 25. O teste de acesso com Spring Security passou via MockMvc. O Compose validou a configuração, mas a extração de uma imagem falhou com o disco do Windows cheio. A verificação integrada continua pendente. Consulte [resultados](#resultados-medidos).
+**Verificação local de 01/01/2027** · Os seis testes Java passaram, inclusive 1.000 transferências concorrentes e 100 repetições simultâneas da mesma chave. O teste pelo navegador, a recuperação do Kafka e a carga k6 terminaram com os saldos preservados e zero eventos pendentes. Consulte os [resultados medidos](#resultados-medidos).
 
 ![Abertura do LedgerX com carteira dourada](docs/screens/inicio.png)
 
@@ -167,11 +167,36 @@ node scripts/browser-smoke.cjs
 
 Com os serviços ativos, rode `./scripts/load.ps1` no Windows. O script grava a máquina e o resumo em `results/<data-hora>/machine.json` e `k6.json`. O cenário usa dez usuários virtuais com 100 operações cada. Cada usuário alterna um centavo entre as contas 1001 e 1002. A execução completa acrescenta mil movimentos ao histórico. Requer saldo nas duas contas.
 
-Os limites configurados são 1.000 iterações, todos os checks bem-sucedidos, nenhuma falha HTTP e p95 de transferência abaixo de 1 s. São critérios de aceitação. Ainda não há medições k6.
+Os limites configurados são 1.000 iterações, todos os checks bem-sucedidos, nenhuma falha HTTP e p95 de transferência abaixo de 1 s.
 
 O [workflow](.github/workflows/verify.yml) executa Maven, Compose, Playwright e k6 e guarda os resultados da máquina do runner. Não faz deploy.
 
 ## Resultados medidos
+
+### Verificação integrada de 01/01/2027
+
+O script `scripts/verify.ps1` terminou com `PASS LedgerX` às 11h29min20s (UTC−3). O primeiro build havia falhado na extração de uma imagem por falta de espaço no Windows. Após a migração do disco de dados do Docker, o Compose construiu o painel e a aplicação, o PostgreSQL ficou saudável e o roteiro inteiro foi repetido.
+
+Ambiente local com Windows build 26300, AMD Ryzen 5 5500, 12 processadores lógicos e 15,87 GiB de RAM. Docker Engine 29.10.2 com 12 CPUs e 7,69 GiB, Compose 5.8.1, Maven 3.10.3 e Temurin 25.0.5.1. O JUnit executou o código Java com PostgreSQL 19.0 e Kafka 4.4.0 em contêineres isolados. Foram seis testes, zero falhas, zero erros e zero ignorados.
+
+| Método JUnit | Comprovação | Tempo do teste |
+|---|---|---:|
+| `loginCsrfScopeAndLogout` | Sessão, CSRF, credenciais, bloqueio de estorno para usuário comum e logout | 2,952 s |
+| `credentials` | Autenticação válida, senha incorreta rejeitada e papel sem privilégio administrativo | 1,200 s |
+| `brokerOutageAndPoisonMessage` | Broker pausado, evento pendente, retomada, deduplicação, mensagem inválida na fila de falhas e estorno | 11,277 s |
+| `concurrentTransfers` | 1.000 IDs únicos, saldos iniciais recompostos, soma zero, sem saldo indevido, livro e eventos conferidos | 13,058 s |
+| `retryAndCompensation` | 100 repetições geraram um movimento. A chave com valor divergente foi recusada. Só um de 20 estornos concorrentes passou. Isolamento e paginação conferidos | 0,171 s |
+| `competingWithdrawals` | Um de 20 débitos de R$ 500,00 passou. Restaram R$ 250,00 na reserva | 0,020 s |
+
+Na prova de concorrência, 1.000 tarefas virtuais aguardaram a mesma largada e disputaram um pool de 16 conexões. Foram 500 transferências de três centavos em cada sentido. A medição interna até a confirmação dos movimentos e a comparação dos saldos foi de **1.376 ms**. O tempo total do método também inclui reconciliação e espera pelos eventos.
+
+- **Painel** · Dois testes Node passaram durante o build com TypeScript 7.1.2 em modo estrito e Vite 8.4.6. O Playwright concluiu o cenário no Chrome em 2,8 s, com a API do Compose. Após descartar a resposta de uma transferência já confirmada, o navegador repetiu o envio e verificou um débito único de R$ 12,34. O administrador compensou a operação e o saldo voltou ao valor inicial.
+- **Kafka no Compose** · Com o contêiner parado, dois envios de um centavo com a mesma chave devolveram o mesmo ID. O evento permaneceu na outbox sem registro na inbox. Após a partida do broker, houve uma única entrada de consumo e a transferência de volta recompôs os saldos. A garantia de deduplicação diz respeito ao efeito no banco.
+- **Carga HTTP local** · k6 2.4.0, dez usuários virtuais, cem transferências de um centavo por usuário, alternando a direção. A carga durou 6,395 s e registrou 156,38 iterações/s. Houve 1.030 verificações bem-sucedidas em 1.030 requisições, incluindo sessões e logins, com zero falhas HTTP. As transferências tiveram mediana de 25,71 ms, média de 58,98 ms, **p95 de 193,93 ms** e máximo de 548,80 ms. Todos os limites passaram. O banco registrou exatamente 1.000 novos movimentos, saldos preservados, quatro consultas de conciliação vazias e zero eventos pendentes.
+
+Os arquivos de [máquina](docs/medicoes/2027-01-01/machine.json) e [resumo k6](docs/medicoes/2027-01-01/k6.json) documentam uma execução curta na mesma máquina do servidor. Os números dependem desse ambiente. A carga HTTP e a prova de concorrência Java são experimentos separados.
+
+### Verificações preliminares sem servidor Java
 
 Execução local em 01/01/2027, Windows build 26300, PowerShell 7.6.9, Ryzen 5 5500, 12 processadores lógicos e 15,87 GiB de memória visível. Node 26.14.0, Chrome 159.0.8154.113 e PostgreSQL 18.3 embarcado em PGlite 0.5.8.
 
@@ -185,7 +210,7 @@ Execução local em 01/01/2027, Windows build 26300, PowerShell 7.6.9, Ryzen 5 5
 | Chrome com adaptador SQL | Perda simulada de resposta, repetição com a mesma chave e compensação. R$ 4.250,00 → R$ 4.225,00 → R$ 4.250,00. Sem largura excedente nas telas testadas de 320 a 1.440 px |
 | Configuração | XML do Maven, sintaxe dos YAMLs, referências internas do OpenAPI e leitura do painel Grafana conferidos |
 
-### Segunda verificação local
+### Diagnóstico anterior à migração do Docker
 
 | Verificação | Resultado observado em 01/01/2027 |
 |---|---|
@@ -196,7 +221,7 @@ Execução local em 01/01/2027, Windows build 26300, PowerShell 7.6.9, Ryzen 5 5
 | PGlite e Node | 1.000 operações sequenciais em 687 ms na nova rodada. As 100 repetições, o estorno, o rollback e os dois testes de conversão passaram |
 | k6 2.4.0 | `k6 inspect` confirmou o cenário e os limites. Sem resultado de vazão, latência ou erros de carga |
 
-**Pendente de execução** · Maven verify com Testcontainers, PostgreSQL 19 nativo, 1.000 transferências concorrentes, 100 repetições concorrentes, pausa e desligamento do broker, Playwright integrado, coleta de métricas, build do contêiner e carga. A CI não foi acionada.
+A verificação integrada acima substitui esse diagnóstico para o estado atual do projeto. A CI remota não foi acionada.
 
 ## Versões e referências
 

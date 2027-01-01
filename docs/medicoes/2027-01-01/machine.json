@@ -1,0 +1,9 @@
+{
+    "date":  "2027-01-01T11:29:00.4951181-03:00",
+    "os":  "Microsoft Windows NT 10.0.26300.0",
+    "logicalCpus":  12,
+    "cpu":  "AMD Ryzen 5 5500                               ",
+    "memoryBytes":  17044885504,
+    "docker":  "29.10.2 12 CPUs 8259391488 bytes",
+    "k6":  "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)"
+}
